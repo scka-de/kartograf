@@ -14,7 +14,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -e '.[full,dev]'
-      - run: python scripts/clone_adk_samples.py
+      - run: |
+          git init data/adk_samples
+          git -C data/adk_samples fetch --depth 1 https://github.com/google/adk-samples.git c1900ef02576878649c3b23f2fd127e3a9789d27
+          git -C data/adk_samples checkout --detach FETCH_HEAD
       - run: scripts/verify.sh
       - run: python -m pip wheel --no-deps . -w /tmp/kartograf-wheel
       - run: kartograf version
