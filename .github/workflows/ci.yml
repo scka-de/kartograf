@@ -25,8 +25,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[full,dev]"
 
-      - name: Fetch ADK samples (shallow)
-        run: python scripts/clone_adk_samples.py
+      # The tests depend on specific sample paths. Do not fetch a moving HEAD.
+      - name: Fetch pinned ADK test fixtures
+        run: |
+          git init data/adk_samples
+          git -C data/adk_samples fetch --depth 1 https://github.com/google/adk-samples.git c1900ef02576878649c3b23f2fd127e3a9789d27
+          git -C data/adk_samples checkout --detach FETCH_HEAD
 
       - name: Run verify
         run: scripts/verify.sh
