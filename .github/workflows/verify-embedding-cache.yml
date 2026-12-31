@@ -1,0 +1,20 @@
+name: Verify embedding cache
+on:
+  push:
+    branches: [fix/embedding-cache-backend]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -e '.[full,dev]'
+      - run: python scripts/clone_adk_samples.py
+      - run: scripts/verify.sh
+      - run: python -m pip wheel --no-deps . -w /tmp/kartograf-wheel
+      - run: kartograf version
