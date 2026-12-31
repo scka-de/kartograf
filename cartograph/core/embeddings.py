@@ -13,6 +13,8 @@ from numpy.typing import NDArray
 from .math import deterministic_embedding
 
 EMBEDDING_DIM = 768
+_GEMINI_CACHE_NAMESPACE = "gemini-embedding-001-768-v1"
+_LOCAL_CACHE_NAMESPACE = "deterministic-768-v1"
 
 
 def _default_cache_dir() -> Path:
@@ -30,21 +32,26 @@ async def embed_texts(texts: list[str], cache_key: str | None = None) -> NDArray
     Returns shape (len(texts), 768). Uses Gemini when configured, otherwise a
     deterministic local embedding fallback so tests and demos can run offline.
     """
-    EMBEDDING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_path = EMBEDDING_CACHE_DIR / f"{cache_key}.npy" if cache_key else None
+    load_dotenv()
+    use_gemini = bool(os.getenv("GOOGLE_API_KEY"))
+    namespace = _GEMINI_CACHE_NAMESPACE if use_gemini else _LOCAL_CACHE_NAMESPACE
+    cache_dir = EMBEDDING_CACHE_DIR / namespace
+    cache_path = cache_dir / f"{cache_key}.npy" if cache_key else None
     if cache_path and cache_path.exists():
         return cast(NDArray[np.float64], np.load(cache_path))
 
-    load_dotenv()
-    if os.getenv("GOOGLE_API_KEY"):
+    if use_gemini:
         try:
             matrix = await _embed_with_gemini(texts)
         except Exception:
-            matrix = _embed_locally(texts)
+            # Never cache fallback vectors in the remote namespace. A subsequent
+            # call must be able to retry Gemini instead of reusing offline vectors.
+            return _embed_locally(texts)
     else:
         matrix = _embed_locally(texts)
 
     if cache_path:
+        cache_dir.mkdir(parents=True, exist_ok=True)
         np.save(cache_path, matrix)
     return matrix
 
